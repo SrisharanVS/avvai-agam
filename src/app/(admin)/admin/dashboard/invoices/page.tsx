@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, Trash2, Send, Download, FileText, AlertCircle, Sparkles } from "lucide-react";
+import { Plus, Trash2, Send, Download, FileText, AlertCircle, Sparkles, MessageCircle, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,8 +11,16 @@ import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { InvoiceSummary } from "@/types";
+import { buildInvoiceWhatsAppUrl } from "@/lib/whatsapp";
 import { CustomerCombobox } from "@/components/admin/CustomerCombobox";
 import { ProductCombobox } from "@/components/admin/ProductCombobox";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -63,6 +71,8 @@ export default function AdminInvoicesPage() {
   const [items, setItems] = useState<InvoiceLineItem[]>([emptyItem()]);
   const [creating, setCreating] = useState(false);
   const [sendingEmail, setSendingEmail] = useState<string | null>(null);
+  const [createdInvoice, setCreatedInvoice] = useState<InvoiceSummary | null>(null);
+  const [whatsappPhone, setWhatsappPhone] = useState("");
 
   const fetchInvoices = async () => {
     setLoading(true);
@@ -209,6 +219,8 @@ export default function AdminInvoicesPage() {
 
       if (data.success) {
         toast.success(`Invoice ${data.data.invoiceNumber} created!`);
+        setCreatedInvoice(data.data);
+        setWhatsappPhone(data.data.customerPhone || "");
         // Reset form
         setSelectedCustomerId(null);
         setCustomerName(""); setCustomerEmail(""); setCustomerPhone("");
@@ -216,7 +228,6 @@ export default function AdminInvoicesPage() {
         setDiscountAmount(0); setShippingAmount(0);
         setOriginalCustomer(null);
         fetchInvoices();
-        setTab("history");
       } else {
         toast.error(data.error || "Failed to create invoice");
       }
@@ -254,6 +265,16 @@ export default function AdminInvoicesPage() {
     };
     return map[status] || "bg-gray-100 text-gray-600";
   };
+
+  const createdWhatsAppUrl = createdInvoice
+    ? buildInvoiceWhatsAppUrl({
+        phone: whatsappPhone,
+        customerName: createdInvoice.customerName,
+        invoiceNumber: createdInvoice.invoiceNumber,
+        totalAmount: createdInvoice.totalAmount,
+        shareUrl: createdInvoice.shareUrl,
+      })
+    : null;
 
   return (
     <div className={`p-4 sm:p-6 md:p-8 ${tab === "create" ? "pb-0 xl:pb-8" : "pb-6 md:pb-8"}`}>
@@ -700,25 +721,54 @@ export default function AdminInvoicesPage() {
                         <p className="text-base font-bold text-gray-900 shrink-0">₹{inv.totalAmount.toFixed(0)}</p>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2 pt-1">
+                      <div className="grid grid-cols-3 gap-2 pt-1">
+                        {(() => {
+                          const invWhatsappUrl = buildInvoiceWhatsAppUrl({
+                            phone: inv.customerPhone,
+                            customerName: inv.customerName,
+                            invoiceNumber: inv.invoiceNumber,
+                            totalAmount: inv.totalAmount,
+                            shareUrl: inv.shareUrl,
+                          });
+                          return invWhatsappUrl ? (
+                            <a
+                              href={invWhatsappUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center justify-center h-9 rounded-lg px-2 text-xs font-semibold text-white bg-[#25D366] hover:bg-[#1ebe5d] transition-colors gap-1"
+                              title="Send invoice on WhatsApp"
+                            >
+                              <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+                              <span className="truncate">WhatsApp</span>
+                            </a>
+                          ) : (
+                            <span
+                              className="inline-flex items-center justify-center h-9 rounded-lg px-2 text-xs font-semibold text-gray-400 bg-gray-100 border border-gray-200 gap-1 cursor-not-allowed"
+                              title="No valid phone number saved"
+                            >
+                              <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+                              <span className="truncate">WhatsApp</span>
+                            </span>
+                          );
+                        })()}
                         <a
                           href={`/api/invoices/${inv.id}/download`}
-                          className="inline-flex items-center justify-center h-9 rounded-lg px-3 text-xs font-semibold text-gray-700 bg-gray-50 hover:bg-gray-100 border border-gray-200 transition-colors gap-1.5"
+                          className="inline-flex items-center justify-center h-9 rounded-lg px-2 text-xs font-semibold text-gray-700 bg-gray-50 hover:bg-gray-100 border border-gray-200 transition-colors gap-1"
                           title="Download Invoice PDF"
                         >
-                          <Download className="w-3.5 h-3.5" />
-                          Download
+                          <Download className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate">PDF</span>
                         </a>
                         <Button
                           size="sm"
                           variant="outline"
                           onClick={() => handleSendEmail(inv.id)}
                           disabled={sendingEmail === inv.id}
-                          className="h-9 text-primary-700 border-primary-200 bg-primary-50/50 hover:bg-primary-50 gap-1.5 text-xs font-semibold rounded-lg"
+                          className="h-9 px-2 text-primary-700 border-primary-200 bg-primary-50/50 hover:bg-primary-50 gap-1 text-xs font-semibold rounded-lg"
                           title="Send invoice by email"
                         >
-                          <Send className="w-3.5 h-3.5" />
-                          {sendingEmail === inv.id ? "Sending..." : "Email"}
+                          <Send className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate">{sendingEmail === inv.id ? "Sending..." : "Email"}</span>
                         </Button>
                       </div>
                     </div>
@@ -739,7 +789,15 @@ export default function AdminInvoicesPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-50">
-                      {invoices.map((inv) => (
+                      {invoices.map((inv) => {
+                        const invWhatsappUrl = buildInvoiceWhatsAppUrl({
+                          phone: inv.customerPhone,
+                          customerName: inv.customerName,
+                          invoiceNumber: inv.invoiceNumber,
+                          totalAmount: inv.totalAmount,
+                          shareUrl: inv.shareUrl,
+                        });
+                        return (
                         <tr key={inv.id} className="hover:bg-gray-50 transition-colors">
                           <td className="px-6 py-4">
                             <span className="font-mono text-sm font-medium text-primary-700">{inv.invoiceNumber}</span>
@@ -759,6 +817,18 @@ export default function AdminInvoicesPage() {
                           </td>
                           <td className="px-6 py-4">
                             <div className="flex items-center justify-end gap-2">
+                              {invWhatsappUrl && (
+                                <a
+                                  href={invWhatsappUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center justify-center h-8 rounded-lg px-2.5 text-xs font-semibold text-white bg-[#25D366] hover:bg-[#1ebe5d] transition-colors gap-1"
+                                  title="Send invoice on WhatsApp"
+                                >
+                                  <MessageCircle className="w-3.5 h-3.5" />
+                                  WhatsApp
+                                </a>
+                              )}
                               <a
                                 href={`/api/invoices/${inv.id}/download`}
                                 className="inline-flex items-center justify-center h-8 rounded-lg px-2.5 text-xs font-semibold text-gray-600 hover:text-primary-700 hover:bg-gray-100 transition-colors gap-1"
@@ -781,7 +851,8 @@ export default function AdminInvoicesPage() {
                             </div>
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -790,6 +861,136 @@ export default function AdminInvoicesPage() {
           </div>
         </TabsContent>
       </Tabs>
+
+      {/* Post-Create Invoice Share Dialog */}
+      <Dialog
+        open={!!createdInvoice}
+        onOpenChange={(open) => {
+          if (!open) setCreatedInvoice(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-md rounded-2xl p-5 sm:p-6">
+          {createdInvoice && (
+            <>
+              <DialogHeader className="text-left">
+                <div className="flex items-center gap-3 mb-1">
+                  <div className="w-10 h-10 rounded-full bg-green-100 flex items-center justify-center shrink-0">
+                    <CheckCircle2 className="w-5 h-5 text-green-600" />
+                  </div>
+                  <div className="min-w-0">
+                    <DialogTitle className="font-display text-lg font-bold text-gray-900">
+                      Invoice Created!
+                    </DialogTitle>
+                    <DialogDescription className="font-mono text-xs text-primary-700 mt-0.5 truncate">
+                      {createdInvoice.invoiceNumber}
+                    </DialogDescription>
+                  </div>
+                </div>
+              </DialogHeader>
+
+              <div className="bg-gray-50 rounded-xl p-3.5 border border-gray-100 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-gray-800 truncate">
+                    {createdInvoice.customerName}
+                  </p>
+                  <p className="text-xs text-muted-foreground truncate">
+                    {createdInvoice.customerEmail}
+                  </p>
+                </div>
+                <p className="text-lg font-bold text-primary-800 shrink-0">
+                  ₹{createdInvoice.totalAmount.toFixed(2)}
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="whatsapp-phone" className="text-xs font-medium text-gray-700">
+                  Customer WhatsApp Number
+                </Label>
+                <Input
+                  id="whatsapp-phone"
+                  type="tel"
+                  inputMode="tel"
+                  value={whatsappPhone}
+                  onChange={(e) => setWhatsappPhone(e.target.value)}
+                  placeholder="+91 98765 43210"
+                  className="h-10 rounded-xl border-gray-200 bg-white"
+                />
+                {!createdWhatsAppUrl && (
+                  <p className="text-xs text-amber-600">
+                    Enter a valid 10-digit or international WhatsApp number to send.
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-2.5 pt-1">
+                {createdWhatsAppUrl ? (
+                  <a
+                    id="send-whatsapp-btn"
+                    href={createdWhatsAppUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full h-11 inline-flex items-center justify-center gap-2 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-white font-bold text-sm transition-colors shadow-sm"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    Send on WhatsApp
+                  </a>
+                ) : (
+                  <Button
+                    id="send-whatsapp-btn"
+                    disabled
+                    className="w-full h-11 rounded-xl bg-[#25D366]/40 text-white font-bold text-sm gap-2"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    Send on WhatsApp
+                  </Button>
+                )}
+
+                <div className="grid grid-cols-2 gap-2">
+                  <a
+                    href={`/api/invoices/${createdInvoice.id}/download`}
+                    className="inline-flex items-center justify-center h-10 rounded-xl px-3 text-xs font-semibold text-gray-700 bg-gray-50 hover:bg-gray-100 border border-gray-200 transition-colors gap-1.5"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Download PDF
+                  </a>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => handleSendEmail(createdInvoice.id)}
+                    disabled={sendingEmail === createdInvoice.id}
+                    className="h-10 rounded-xl text-xs font-semibold text-primary-700 border-primary-200 bg-primary-50/50 hover:bg-primary-50 gap-1.5"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    {sendingEmail === createdInvoice.id ? "Sending..." : "Email Invoice"}
+                  </Button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 pt-2 border-t border-gray-100">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => {
+                      setCreatedInvoice(null);
+                      setTab("history");
+                    }}
+                    className="h-9 rounded-xl text-xs font-medium text-gray-600"
+                  >
+                    View History
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => setCreatedInvoice(null)}
+                    className="h-9 rounded-xl text-xs font-medium text-primary-700"
+                  >
+                    Create Another
+                  </Button>
+                </div>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

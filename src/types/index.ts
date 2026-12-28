@@ -226,6 +226,7 @@ export interface InvoiceSummary {
   gatewayFee?: number;
   totalAmount: number;
   status: "DRAFT" | "SENT" | "PAID" | "CANCELLED";
+  shareUrl?: string;
   createdAt: string;
 }
 

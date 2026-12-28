@@ -15,6 +15,9 @@ export async function proxy(request: NextRequest) {
     (request.method === "GET" && pathname === "/api/settings") ||
     (request.method === "GET" &&
       pathname.startsWith("/api/invoices/by-order/") &&
+      pathname.endsWith("/download")) ||
+    (request.method === "GET" &&
+      pathname.startsWith("/api/invoices/public/") &&
       pathname.endsWith("/download"));
 
   // Protect admin API routes

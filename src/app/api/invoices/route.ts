@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import {
+  buildPublicInvoicePdfUrl,
+  getRequestBaseUrl,
+} from "@/lib/invoice-share";
 
 function generateInvoiceNumber(): string {
   const date = new Date();
@@ -28,6 +32,8 @@ export async function GET(request: NextRequest) {
       prisma.invoice.count({ where }),
     ]);
 
+    const baseUrl = getRequestBaseUrl(request);
+
     return NextResponse.json({
       success: true,
       data: invoices.map((inv) => ({
@@ -38,6 +44,7 @@ export async function GET(request: NextRequest) {
         discountAmount: Number(inv.discountAmount),
         shippingAmount: Number(inv.shippingAmount),
         totalAmount: Number(inv.totalAmount),
+        shareUrl: buildPublicInvoicePdfUrl(baseUrl, inv.id),
         items: inv.items.map((i) => ({
           ...i,
           unitPrice: Number(i.unitPrice),
@@ -238,6 +245,8 @@ export async function POST(request: NextRequest) {
       include: { items: true },
     });
 
+    const baseUrl = getRequestBaseUrl(request);
+
     return NextResponse.json({
       success: true,
       data: {
@@ -248,6 +257,7 @@ export async function POST(request: NextRequest) {
         discountAmount: Number(invoice.discountAmount),
         shippingAmount: Number(invoice.shippingAmount),
         totalAmount: Number(invoice.totalAmount),
+        shareUrl: buildPublicInvoicePdfUrl(baseUrl, invoice.id),
         items: invoice.items.map((i) => ({
           ...i,
           unitPrice: Number(i.unitPrice),

@@ -132,17 +132,17 @@ export function AutocompleteCombobox({
     }
   };
 
-  // Close dropdown on click outside
+  // Close dropdown on click/tap outside
   useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
+    const handleClickOutside = (event: PointerEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setIsOpen(false);
         setFocusedIndex(-1);
       }
     };
-    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("pointerdown", handleClickOutside);
     return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("pointerdown", handleClickOutside);
     };
   }, []);
 
@@ -166,7 +166,7 @@ export function AutocompleteCombobox({
       </div>
 
       {isOpen && (
-        <div className="absolute z-50 w-full mt-1.5 max-h-60 overflow-y-auto bg-white border border-gray-200 rounded-xl shadow-lg divide-y divide-gray-50 focus:outline-none">
+        <div className="absolute left-0 right-0 z-50 w-full mt-1.5 max-h-60 overflow-y-auto overscroll-contain bg-white border border-gray-200 rounded-xl shadow-lg divide-y divide-gray-50 focus:outline-none">
           {suggestions.length === 0 && !loading && !onCreateNew && (
             <div className="px-4 py-2.5 text-sm text-muted-foreground text-center">
               No results found
@@ -177,10 +177,10 @@ export function AutocompleteCombobox({
             <div
               key={item.variantId ? `${item.id}-${item.variantId}` : (item.id || idx)}
               onClick={() => selectItem(item)}
-              className={`px-4 py-2 text-sm cursor-pointer transition-colors ${
+              className={`px-3.5 py-2.5 text-sm cursor-pointer transition-colors ${
                 focusedIndex === idx
                   ? "bg-primary-50 text-primary-900 font-medium"
-                  : "text-gray-700 hover:bg-gray-50"
+                  : "text-gray-700 hover:bg-gray-50 active:bg-primary-50"
               }`}
             >
               {renderItem(item)}
